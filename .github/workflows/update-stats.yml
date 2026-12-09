@@ -2,7 +2,6 @@ name: Update GitHub Stats SVGs
 
 on:
   schedule:
-    # Runs every day at 00:00 UTC
     - cron: '0 0 * * *'
   workflow_dispatch:
 
@@ -16,40 +15,39 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
       - name: Generate GitHub Stats & Top Languages SVGs
         env:
           PAT_1: ${{ secrets.ACCESS_TOKEN }}
         run: |
           git clone --depth 1 https://github.com/anuraghazra/github-readme-stats.git /tmp/grs
           cd /tmp/grs
-          npm ci --omit=dev
+          npm install --omit=dev --no-audit --no-fund
           mkdir -p "$GITHUB_WORKSPACE/images"
           node --input-type=module -e '
             import fs from "node:fs";
-            import { renderStatsCard } from "./src/cards/stats.js";
-            import { renderTopLanguages } from "./src/cards/top-languages.js";
-            import { fetchStats } from "./src/fetchers/stats.js";
-            import { fetchTopLanguages } from "./src/fetchers/top-languages.js";
+            import statsApi from "./api/index.js";
+            import langsApi from "./api/top-langs.js";
 
-            const stats = await fetchStats("Giancyril", true);
-            fs.writeFileSync(
-              process.env.GITHUB_WORKSPACE + "/images/stats.svg",
-              renderStatsCard(stats, { theme: "dark", show_icons: true })
+            const saveSvg = async (handler, query, outFile) => {
+              let body = "";
+              const res = {
+                setHeader: () => {},
+                send: (data) => { body = data; }
+              };
+              await handler({ query }, res);
+              fs.writeFileSync(outFile, body);
+            };
+
+            await saveSvg(
+              statsApi,
+              { username: "Giancyril", theme: "dark", show_icons: "true", count_private: "true" },
+              process.env.GITHUB_WORKSPACE + "/images/stats.svg"
             );
 
-            const langs = await fetchTopLanguages("Giancyril", [], 1, 0);
-            fs.writeFileSync(
-              process.env.GITHUB_WORKSPACE + "/images/top-langs.svg",
-              renderTopLanguages(langs, {
-                theme: "dark",
-                hide_border: false,
-                langs_count: 10
-              })
+            await saveSvg(
+              langsApi,
+              { username: "Giancyril", theme: "dark", hide_border: "false", langs_count: "10" },
+              process.env.GITHUB_WORKSPACE + "/images/top-langs.svg"
             );
           '
 
