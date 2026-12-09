@@ -22,12 +22,12 @@ Building AI-augmented platforms that turn data into decisions across analytics, 
 <table align="center">
   <tr>
     <td width="50%" align="center">
-      <img src="https://github-readme-stats.vercel.app/api?username=Giancyril&theme=dark&show_icons=true&count_private=true" alt="GitHub Stats" />
+      <img src="https://raw.githubusercontent.com/Giancyril/Giancyril/main/images/stats.svg" alt="GitHub Stats" />
       <br><br>
-      <img title="🔥 Get streak stats for your profile at git.io/streak-stats" alt="Streak stats" src="https://github-readme-streak-stats.herokuapp.com/?user=Giancyril&theme=dark&hide_border=false" />
+      <img src="https://raw.githubusercontent.com/Giancyril/Giancyril/main/images/streak.svg" alt="Streak stats" />
     </td>
     <td width="50%" align="center">
-      <img src="https://github-readme-stats.vercel.app/api/top-langs/?username=Giancyril&theme=dark&hide_border=false&no-bg=true&no-frame=true&langs_count=10" alt="Top Languages" />
+      <img src="https://raw.githubusercontent.com/Giancyril/Giancyril/main/images/top-langs.svg" alt="Top Languages" />
     </td>
   </tr>
 </table>
