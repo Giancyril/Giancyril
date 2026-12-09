@@ -36,7 +36,7 @@ jobs:
             import { fetchStats } from "./src/fetchers/stats.js";
             import { fetchTopLanguages } from "./src/fetchers/top-languages.js";
             import { renderStatsCard } from "./src/cards/stats.js";
-            import { renderTopLanguages } from "./src/cards/top-langs.js";
+            import { renderTopLanguages } from "./src/cards/top-languages.js";
 
             const stats = await fetchStats("Giancyril", true);
             fs.writeFileSync(
