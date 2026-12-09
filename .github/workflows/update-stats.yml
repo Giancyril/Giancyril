@@ -4,7 +4,6 @@ on:
   schedule:
     # Runs every day at 00:00 UTC
     - cron: '0 0 * * *'
-  # Allows you to run it manually from the Actions tab
   workflow_dispatch:
 
 permissions:
@@ -17,17 +16,42 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Generate GitHub Stats & Top Languages SVGs
-        uses: VN-Ki/github-readme-stats-action@v1
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          token: ${{ secrets.ACCESS_TOKEN }}
-          username: Giancyril
-          # Generates general stats card
-          stats_options: "theme=dark&show_icons=true&count_private=true"
-          stats_file: "images/stats.svg"
-          # Generates top languages card
-          langs_options: "theme=dark&hide_border=false&no-bg=true&no-frame=true&langs_count=10"
-          langs_file: "images/top-langs.svg"
+          node-version: '20'
+
+      - name: Generate GitHub Stats & Top Languages SVGs
+        env:
+          PAT_1: ${{ secrets.ACCESS_TOKEN }}
+        run: |
+          git clone --depth 1 https://github.com/anuraghazra/github-readme-stats.git /tmp/grs
+          cd /tmp/grs
+          npm ci --omit=dev
+          mkdir -p "$GITHUB_WORKSPACE/images"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import { renderStatsCard } from "./src/cards/stats.js";
+            import { renderTopLanguages } from "./src/cards/top-languages.js";
+            import { fetchStats } from "./src/fetchers/stats.js";
+            import { fetchTopLanguages } from "./src/fetchers/top-languages.js";
+
+            const stats = await fetchStats("Giancyril", true);
+            fs.writeFileSync(
+              process.env.GITHUB_WORKSPACE + "/images/stats.svg",
+              renderStatsCard(stats, { theme: "dark", show_icons: true })
+            );
+
+            const langs = await fetchTopLanguages("Giancyril", [], 1, 0);
+            fs.writeFileSync(
+              process.env.GITHUB_WORKSPACE + "/images/top-langs.svg",
+              renderTopLanguages(langs, {
+                theme: "dark",
+                hide_border: false,
+                langs_count: 10
+              })
+            );
+          '
 
       - name: Generate Streak Stats SVG
         uses: DenverCoder1/github-readme-streak-stats@main
