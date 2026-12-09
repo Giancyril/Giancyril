@@ -18,21 +18,47 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Generate GitHub Stats SVG
-        uses: rickstaa/action-readme-stats@v1
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          token: ${{ secrets.ACCESS_TOKEN }}
-          card: stats
-          options: username=Giancyril&theme=dark&show_icons=true&count_private=true
-          path: images/stats.svg
+          node-version: '22'
 
-      - name: Generate Top Languages SVG
-        uses: rickstaa/action-readme-stats@v1
-        with:
-          token: ${{ secrets.ACCESS_TOKEN }}
-          card: top-langs
-          options: username=Giancyril&theme=dark&hide_border=false&no_bg=true&no_frame=true&langs_count=10
-          path: images/top-langs.svg
+      - name: Generate GitHub Stats & Top Languages SVGs
+        env:
+          PAT_1: ${{ secrets.ACCESS_TOKEN }}
+        run: |
+          git clone --depth 1 https://github.com/anuraghazra/github-readme-stats.git /tmp/grs
+          cd /tmp/grs
+          npm install --omit=dev --no-audit --no-fund
+          mkdir -p "$GITHUB_WORKSPACE/images"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import { fetchStats } from "./src/fetchers/stats.js";
+            import { fetchTopLanguages } from "./src/fetchers/top-languages.js";
+            import { renderStatsCard } from "./src/cards/stats.js";
+            import { renderTopLanguages } from "./src/cards/top-langs.js";
+
+            const stats = await fetchStats("Giancyril", true);
+            fs.writeFileSync(
+              process.env.GITHUB_WORKSPACE + "/images/stats.svg",
+              renderStatsCard(stats, {
+                theme: "dark",
+                show_icons: true
+              })
+            );
+
+            const langs = await fetchTopLanguages("Giancyril");
+            fs.writeFileSync(
+              process.env.GITHUB_WORKSPACE + "/images/top-langs.svg",
+              renderTopLanguages(langs, {
+                theme: "dark",
+                hide_border: false,
+                no_bg: true,
+                no_frame: true,
+                langs_count: 10
+              })
+            );
+          '
 
       - name: Generate Streak Stats SVG
         uses: DenverCoder1/github-readme-streak-stats@v1
