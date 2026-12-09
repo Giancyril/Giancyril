@@ -15,6 +15,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Generate GitHub Stats & Top Languages SVGs
         env:
           PAT_1: ${{ secrets.ACCESS_TOKEN }}
@@ -46,13 +51,13 @@ jobs:
 
             await saveSvg(
               langsApi,
-              { username: "Giancyril", theme: "dark", hide_border: "false", langs_count: "10" },
+              { username: "Giancyril", theme: "dark", hide_border: "false", no_bg: "true", no_frame: "true", langs_count: "10" },
               process.env.GITHUB_WORKSPACE + "/images/top-langs.svg"
             );
           '
 
       - name: Generate Streak Stats SVG
-        uses: DenverCoder1/github-readme-streak-stats@main
+        uses: DenverCoder1/github-readme-streak-stats@v1.1.0
         env:
           TOKEN: ${{ secrets.ACCESS_TOKEN }}
         with:
