@@ -2,7 +2,10 @@ name: Update GitHub Stats SVGs
 
 on:
   schedule:
-    - cron: '0 0 * * *'
+    - cron: '0 3 * * *'
+  push:
+    paths:
+      - '.github/workflows/update-stats.yml'
   workflow_dispatch:
 
 permissions:
@@ -57,14 +60,11 @@ jobs:
           '
 
       - name: Generate Streak Stats SVG
-        uses: DenverCoder1/github-readme-streak-stats@v1.1.0
-        env:
-          TOKEN: ${{ secrets.ACCESS_TOKEN }}
+        uses: DenverCoder1/github-readme-streak-stats@v1
         with:
-          user: Giancyril
-          theme: dark
-          hide_border: "false"
-          output: images/streak.svg
+          token: ${{ secrets.ACCESS_TOKEN }}
+          options: user=Giancyril&theme=dark&hide_border=false
+          path: images/streak.svg
 
       - name: Commit and Push SVGs
         run: |
