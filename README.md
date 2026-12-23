@@ -53,7 +53,7 @@ Building AI-augmented platforms that turn data into decisions across analytics, 
 <h2 align="center">Commit History</h2>
 
 <p align="center">
-  <img src="https://github-readme-activity-graph.vercel.app/graph?username=Giancyril&bg_color=0d1117&color=e6edf3&line=6366F1&point=ffffff&area=true&area_color=6366F1&hide_border=true" alt="Giancyril's GitHub Activity Graph" />
+  <img src="https://raw.githubusercontent.com/Giancyril/Giancyril/main/images/activity-graph.svg" alt="Giancyril's GitHub Activity Graph" />
 </p>
 
 <br />
