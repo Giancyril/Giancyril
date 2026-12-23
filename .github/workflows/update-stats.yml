@@ -60,13 +60,6 @@ jobs:
             );
           '
 
-      - name: Generate Streak Stats SVG
-        uses: DenverCoder1/github-readme-streak-stats@v1
-        with:
-          token: ${{ secrets.ACCESS_TOKEN }}
-          options: user=Giancyril&theme=dark&hide_border=false
-          path: images/streak.svg
-
       - name: Generate Commit History SVG
         env:
           GH_TOKEN: ${{ secrets.ACCESS_TOKEN }}
@@ -84,6 +77,7 @@ jobs:
                         contributionDays {
                           date
                           contributionCount
+                          contributionLevel
                         }
                       }
                     }
@@ -108,57 +102,77 @@ jobs:
             }
 
             const cal = json.data.user.contributionsCollection.contributionCalendar;
-            const days = cal.weeks.flatMap(w => w.contributionDays).slice(-30);
-            const max = Math.max(1, ...days.map(d => d.contributionCount));
+            const weeks = cal.weeks;
 
-            const width = 820;
-            const height = 220;
-            const padX = 50;
-            const padTop = 55;
-            const padBottom = 40;
-            const chartW = width - padX * 2;
-            const chartH = height - padTop - padBottom;
+            const colors = {
+              NONE: "#161b22",
+              FIRST_QUARTILE: "#0e4429",
+              SECOND_QUARTILE: "#006d32",
+              THIRD_QUARTILE: "#26a641",
+              FOURTH_QUARTILE: "#39d353",
+            };
 
-            const pts = days.map((d, i) => {
-              const x = padX + (i / (days.length - 1)) * chartW;
-              const y = padTop + chartH - (d.contributionCount / max) * chartH;
-              return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), ...d };
+            const cell = 11;
+            const gap = 3;
+            const step = cell + gap;
+            const padLeft = 42;
+            const padRight = 24;
+            const padTop = 58;
+            const padBottom = 36;
+
+            const gridW = weeks.length * step - gap;
+            const gridH = 7 * step - gap;
+            const width = padLeft + gridW + padRight;
+            const height = padTop + gridH + padBottom;
+
+            const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+            let lastMonth = -1;
+            const monthLabels = [];
+
+            const rects = [];
+            weeks.forEach((week, wIdx) => {
+              const x = padLeft + wIdx * step;
+              const firstDay = week.contributionDays[0];
+              if (firstDay) {
+                const m = new Date(firstDay.date + "T00:00:00Z").getUTCMonth();
+                if (m !== lastMonth) {
+                  lastMonth = m;
+                  if (wIdx > 0 || week.contributionDays.length === 7) {
+                    monthLabels.push(`<text x="${x}" y="${padTop - 10}" fill="#e6edf3" font-size="11" font-family="Segoe UI, -apple-system, sans-serif">${months[m]}</text>`);
+                  }
+                }
+              }
+
+              week.contributionDays.forEach((day, dIdx) => {
+                const y = padTop + dIdx * step;
+                const fill = colors[day.contributionLevel] || colors.NONE;
+                rects.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2" fill="${fill}" />`);
+              });
             });
 
-            const linePath = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
-            const areaPath = `${linePath} L ${pts[pts.length - 1].x} ${padTop + chartH} L ${pts[0].x} ${padTop + chartH} Z`;
+            const dayLabels = [
+              { label: "Mon", row: 1 },
+              { label: "Wed", row: 3 },
+              { label: "Fri", row: 5 },
+            ].map(d => `<text x="${padLeft - 8}" y="${padTop + d.row * step + 9}" fill="#e6edf3" font-size="11" text-anchor="end" font-family="Segoe UI, -apple-system, sans-serif">${d.label}</text>`).join("");
 
-            const yTicks = [0, Math.ceil(max / 2), max].map(val => {
-              const y = padTop + chartH - (val / max) * chartH;
-              return `
-                <line x1="${padX}" y1="${y}" x2="${width - padX}" y2="${y}" stroke="#21262d" stroke-width="1" />
-                <text x="${padX - 10}" y="${y + 4}" fill="#8b949e" font-size="11" text-anchor="end" font-family="Segoe UI, sans-serif">${val}</text>
-              `;
-            }).join("");
+            const legendX = width - padRight - (5 * step - gap) - 36;
+            const legendY = height - 22;
+            const legendOrder = ["NONE","FIRST_QUARTILE","SECOND_QUARTILE","THIRD_QUARTILE","FOURTH_QUARTILE"];
+            const legendSquares = legendOrder.map((lvl, i) => `<rect x="${legendX + 32 + i * step}" y="${legendY - 9}" width="${cell}" height="${cell}" rx="2" fill="${colors[lvl]}" />`).join("");
 
-            const xLabels = pts
-              .filter((_, i) => i === 0 || i === 10 || i === 20 || i === pts.length - 1)
-              .map(p => `<text x="${p.x}" y="${height - 15}" fill="#8b949e" font-size="11" text-anchor="middle" font-family="Segoe UI, sans-serif">${p.date.slice(5)}</text>`)
-              .join("");
-
-            const dots = pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="3" fill="#ffffff" stroke="#6366F1" stroke-width="1.5" />`).join("");
+            const formattedTotal = cal.totalContributions.toLocaleString("en-US");
 
             const svg = `
             <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#6366F1" stop-opacity="0.35" />
-                  <stop offset="100%" stop-color="#6366F1" stop-opacity="0.02" />
-                </linearGradient>
-              </defs>
               <rect width="${width}" height="${height}" rx="6" fill="#0d1117" stroke="#30363d" stroke-width="1" />
-              <text x="${padX}" y="30" fill="#e6edf3" font-size="15" font-weight="600" font-family="Segoe UI, sans-serif">Giancyril Commit Activity (Last 30 Days)</text>
-              <text x="${width - padX}" y="30" fill="#8b949e" font-size="12" text-anchor="end" font-family="Segoe UI, sans-serif">${cal.totalContributions} contributions this year</text>
-              ${yTicks}
-              <path d="${areaPath}" fill="url(#areaGrad)" />
-              <path d="${linePath}" fill="none" stroke="#6366F1" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
-              ${dots}
-              ${xLabels}
+              <text x="18" y="28" fill="#e6edf3" font-size="14" font-weight="600" font-family="Segoe UI, -apple-system, sans-serif">${formattedTotal} contributions in the last year</text>
+              ${monthLabels.join("\n")}
+              ${dayLabels}
+              ${rects.join("\n")}
+              <text x="${legendX}" y="${legendY}" fill="#8b949e" font-size="11" font-family="Segoe UI, -apple-system, sans-serif">Less</text>
+              ${legendSquares}
+              <text x="${legendX + 32 + 5 * step + 2}" y="${legendY}" fill="#8b949e" font-size="11" font-family="Segoe UI, -apple-system, sans-serif">More</text>
             </svg>`.trim();
 
             fs.writeFileSync(process.env.GITHUB_WORKSPACE + "/images/activity-graph.svg", svg);
