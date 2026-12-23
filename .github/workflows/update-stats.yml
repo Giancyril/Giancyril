@@ -1,4 +1,73 @@
-- name: Generate Commit History SVG
+name: Update GitHub Stats SVGs
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  push:
+    paths:
+      - '.github/workflows/update-stats.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate-stats:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Generate GitHub Stats & Top Languages SVGs
+        env:
+          PAT_1: ${{ secrets.ACCESS_TOKEN }}
+        run: |
+          git clone --depth 1 https://github.com/anuraghazra/github-readme-stats.git /tmp/grs
+          cd /tmp/grs
+          npm install --omit=dev --ignore-scripts --no-audit --no-fund
+          mkdir -p "$GITHUB_WORKSPACE/images"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import { fetchStats } from "./src/fetchers/stats.js";
+            import { fetchTopLanguages } from "./src/fetchers/top-languages.js";
+            import { renderStatsCard } from "./src/cards/stats.js";
+            import { renderTopLanguages } from "./src/cards/top-languages.js";
+
+            const stats = await fetchStats("Giancyril", true);
+            fs.writeFileSync(
+              process.env.GITHUB_WORKSPACE + "/images/stats.svg",
+              renderStatsCard(stats, {
+                theme: "dark",
+                show_icons: true
+              })
+            );
+
+            const langs = await fetchTopLanguages("Giancyril");
+            fs.writeFileSync(
+              process.env.GITHUB_WORKSPACE + "/images/top-langs.svg",
+              renderTopLanguages(langs, {
+                theme: "dark",
+                hide_border: false,
+                no_bg: true,
+                no_frame: true,
+                langs_count: 10
+              })
+            );
+          '
+
+      - name: Generate Streak Stats SVG
+        uses: DenverCoder1/github-readme-streak-stats@v1
+        with:
+          token: ${{ secrets.ACCESS_TOKEN }}
+          options: user=Giancyril&theme=dark&hide_border=false
+          path: images/streak.svg
+
+      - name: Generate Commit History SVG
         env:
           GH_TOKEN: ${{ secrets.ACCESS_TOKEN }}
         run: |
@@ -83,7 +152,7 @@
                 </linearGradient>
               </defs>
               <rect width="${width}" height="${height}" rx="6" fill="#0d1117" stroke="#30363d" stroke-width="1" />
-              <text x="${padX}" y="30" fill="#e6edf3" font-size="15" font-weight="600" font-family="Segoe UI, sans-serif">Giancyril's Commit Activity (Last 30 Days)</text>
+              <text x="${padX}" y="30" fill="#e6edf3" font-size="15" font-weight="600" font-family="Segoe UI, sans-serif">Giancyril Commit Activity (Last 30 Days)</text>
               <text x="${width - padX}" y="30" fill="#8b949e" font-size="12" text-anchor="end" font-family="Segoe UI, sans-serif">${cal.totalContributions} contributions this year</text>
               ${yTicks}
               <path d="${areaPath}" fill="url(#areaGrad)" />
@@ -94,3 +163,10 @@
 
             fs.writeFileSync(process.env.GITHUB_WORKSPACE + "/images/activity-graph.svg", svg);
           '
+
+      - name: Commit and Push SVGs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add images/
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Update GitHub stats SVGs" && git push)
