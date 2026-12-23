@@ -1,83 +1,96 @@
-name: Update GitHub Stats SVGs
-
-on:
-  schedule:
-    - cron: '0 3 * * *'
-  push:
-    paths:
-      - '.github/workflows/update-stats.yml'
-  workflow_dispatch:
-
-permissions:
-  contents: write
-
-jobs:
-  generate-stats:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Generate GitHub Stats & Top Languages SVGs
+- name: Generate Commit History SVG
         env:
-          PAT_1: ${{ secrets.ACCESS_TOKEN }}
+          GH_TOKEN: ${{ secrets.ACCESS_TOKEN }}
         run: |
-          git clone --depth 1 https://github.com/anuraghazra/github-readme-stats.git /tmp/grs
-          cd /tmp/grs
-          npm install --omit=dev --ignore-scripts --no-audit --no-fund
-          mkdir -p "$GITHUB_WORKSPACE/images"
           node --input-type=module -e '
             import fs from "node:fs";
-            import { fetchStats } from "./src/fetchers/stats.js";
-            import { fetchTopLanguages } from "./src/fetchers/top-languages.js";
-            import { renderStatsCard } from "./src/cards/stats.js";
-            import { renderTopLanguages } from "./src/cards/top-languages.js";
 
-            const stats = await fetchStats("Giancyril", true);
-            fs.writeFileSync(
-              process.env.GITHUB_WORKSPACE + "/images/stats.svg",
-              renderStatsCard(stats, {
-                theme: "dark",
-                show_icons: true
-              })
-            );
+            const query = `
+              query {
+                user(login: "Giancyril") {
+                  contributionsCollection {
+                    contributionCalendar {
+                      totalContributions
+                      weeks {
+                        contributionDays {
+                          date
+                          contributionCount
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            `;
 
-            const langs = await fetchTopLanguages("Giancyril");
-            fs.writeFileSync(
-              process.env.GITHUB_WORKSPACE + "/images/top-langs.svg",
-              renderTopLanguages(langs, {
-                theme: "dark",
-                hide_border: false,
-                no_bg: true,
-                no_frame: true,
-                langs_count: 10
-              })
-            );
+            const res = await fetch("https://api.github.com/graphql", {
+              method: "POST",
+              headers: {
+                Authorization: `bearer ${process.env.GH_TOKEN}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ query }),
+            });
+
+            const json = await res.json();
+            if (!res.ok || json.errors) {
+              console.error(JSON.stringify(json, null, 2));
+              process.exit(1);
+            }
+
+            const cal = json.data.user.contributionsCollection.contributionCalendar;
+            const days = cal.weeks.flatMap(w => w.contributionDays).slice(-30);
+            const max = Math.max(1, ...days.map(d => d.contributionCount));
+
+            const width = 820;
+            const height = 220;
+            const padX = 50;
+            const padTop = 55;
+            const padBottom = 40;
+            const chartW = width - padX * 2;
+            const chartH = height - padTop - padBottom;
+
+            const pts = days.map((d, i) => {
+              const x = padX + (i / (days.length - 1)) * chartW;
+              const y = padTop + chartH - (d.contributionCount / max) * chartH;
+              return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), ...d };
+            });
+
+            const linePath = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
+            const areaPath = `${linePath} L ${pts[pts.length - 1].x} ${padTop + chartH} L ${pts[0].x} ${padTop + chartH} Z`;
+
+            const yTicks = [0, Math.ceil(max / 2), max].map(val => {
+              const y = padTop + chartH - (val / max) * chartH;
+              return `
+                <line x1="${padX}" y1="${y}" x2="${width - padX}" y2="${y}" stroke="#21262d" stroke-width="1" />
+                <text x="${padX - 10}" y="${y + 4}" fill="#8b949e" font-size="11" text-anchor="end" font-family="Segoe UI, sans-serif">${val}</text>
+              `;
+            }).join("");
+
+            const xLabels = pts
+              .filter((_, i) => i === 0 || i === 10 || i === 20 || i === pts.length - 1)
+              .map(p => `<text x="${p.x}" y="${height - 15}" fill="#8b949e" font-size="11" text-anchor="middle" font-family="Segoe UI, sans-serif">${p.date.slice(5)}</text>`)
+              .join("");
+
+            const dots = pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="3" fill="#ffffff" stroke="#6366F1" stroke-width="1.5" />`).join("");
+
+            const svg = `
+            <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#6366F1" stop-opacity="0.35" />
+                  <stop offset="100%" stop-color="#6366F1" stop-opacity="0.02" />
+                </linearGradient>
+              </defs>
+              <rect width="${width}" height="${height}" rx="6" fill="#0d1117" stroke="#30363d" stroke-width="1" />
+              <text x="${padX}" y="30" fill="#e6edf3" font-size="15" font-weight="600" font-family="Segoe UI, sans-serif">Giancyril's Commit Activity (Last 30 Days)</text>
+              <text x="${width - padX}" y="30" fill="#8b949e" font-size="12" text-anchor="end" font-family="Segoe UI, sans-serif">${cal.totalContributions} contributions this year</text>
+              ${yTicks}
+              <path d="${areaPath}" fill="url(#areaGrad)" />
+              <path d="${linePath}" fill="none" stroke="#6366F1" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+              ${dots}
+              ${xLabels}
+            </svg>`.trim();
+
+            fs.writeFileSync(process.env.GITHUB_WORKSPACE + "/images/activity-graph.svg", svg);
           '
-
-      - name: Generate Streak Stats SVG
-        uses: DenverCoder1/github-readme-streak-stats@v1
-        with:
-          token: ${{ secrets.ACCESS_TOKEN }}
-          options: user=Giancyril&theme=dark&hide_border=false
-          path: images/streak.svg
-
-      - name: Generate Contribution Snake SVG
-        uses: Platane/snk/svg-only@v3
-        with:
-          github_user_name: Giancyril
-          github_token: ${{ secrets.ACCESS_TOKEN }}
-          outputs: |
-            images/github-snake-dark.svg?palette=github-dark&color_snake=#6366F1
-
-      - name: Commit and Push SVGs
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add images/
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Update GitHub stats SVGs" && git push)
