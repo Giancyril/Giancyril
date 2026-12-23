@@ -53,7 +53,7 @@ Building AI-augmented platforms that turn data into decisions across analytics, 
 <h2 align="center">Commit History</h2>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Giancyril/Giancyril/main/images/activity-graph.svg" alt="Giancyril's GitHub Activity Graph" />
+  <img src="https://raw.githubusercontent.com/Giancyril/Giancyril/main/images/activity-graph.svg?v=2" alt="Giancyril's GitHub Activity Graph" />
 </p>
 
 <br />
